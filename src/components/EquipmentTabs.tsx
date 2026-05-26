@@ -1,0 +1,618 @@
+import React from 'react';
+import { Case, Monitor, Printer, Personnel, Mouse, Keyboard } from '../types';
+
+export function StatusBadge({ status }: { status?: 'working' | 'repair' | 'retired' }) {
+  const currentStatus = status || 'working';
+  switch (currentStatus) {
+    case 'working':
+      return (
+        <span className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 rounded text-[11px] font-bold shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          سالم
+        </span>
+      );
+    case 'repair':
+      return (
+        <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2 py-0.5 rounded text-[11px] font-bold shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+          نیاز به تعمیر
+        </span>
+      );
+    case 'retired':
+      return (
+        <span className="inline-flex items-center gap-1 bg-red-50 border border-red-200 text-red-800 px-2 py-0.5 rounded text-[11px] font-bold shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+          اسقاط شده
+        </span>
+      );
+    default:
+      return null;
+  }
+}
+
+interface CasesSubTabProps {
+  cases: Case[];
+  personnel: Personnel[];
+  onEdit: (c: Case) => void;
+  onDelete: (code: string) => void;
+  onTransfer: (code: string) => void;
+  onTabChange: (tabId: string) => void;
+  onShowQR: (code: string, type: 'case', data: Case) => void;
+}
+
+export function CasesSubTab({
+  cases,
+  personnel,
+  onEdit,
+  onDelete,
+  onTransfer,
+  onTabChange,
+  onShowQR
+}: CasesSubTabProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h3 className="text-lg font-bold text-slate-800">🖥️ لیست کیس‌های رایانه‌ای</h3>
+        <button 
+          onClick={() => onTabChange('add-new-tab')}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+        >
+          ➕ ثبت کیس جدید
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs md:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                <th className="p-3.5 font-bold">کد کیس (شماره اموال)</th>
+                <th className="p-3.5 font-bold">مادربورد</th>
+                <th className="p-3.5 font-bold">پردازنده (CPU)</th>
+                <th className="p-3.5 font-bold">رم (RAM)</th>
+                <th className="p-3.5 font-bold">کارت گرافیک</th>
+                <th className="p-3.5 font-bold">فضای هارد (HDD/SSD)</th>
+                <th className="p-3.5 font-bold">وضعیت سلامت</th>
+                <th className="p-3.5 font-bold">تحویل به</th>
+                <th className="p-3.5 text-center">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cases.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="p-8 text-center text-slate-400">
+                    کیسی در سامانه ثبت نگردیده است. نسبت به افزودن از تب ثبت جدید اقدام فرمایید.
+                  </td>
+                </tr>
+              ) : (
+                cases.map((c) => {
+                  const owner = personnel.find(p => p.code === c.assignedTo);
+                  return (
+                    <tr 
+                      key={c.code} 
+                      className="border-b border-slate-100 hover:bg-slate-50/80 transition cursor-pointer group"
+                      onClick={() => onShowQR(c.code, 'case', c)}
+                      title="کلیک روی سطر جهت مشاهده و چاپ برچسب بارکد اموال"
+                    >
+                      <td className="p-3.5 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                        <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded font-sans font-bold flex items-center gap-0.5 shrink-0 select-none font-sans">
+                          📸 QR
+                        </span>
+                        <span>{c.code}</span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">{c.motherboard}</td>
+                      <td className="p-3.5 text-slate-600">{c.cpu}</td>
+                      <td className="p-3.5">
+                        <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-mono">
+                          {c.ramType} - {c.ramQty}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">{c.vga}</td>
+                      <td className="p-3.5 text-slate-500 font-mono text-[11px]">{c.hdd1} | {c.hdd2}</td>
+                      <td className="p-3.5">
+                        <StatusBadge status={c.status} />
+                      </td>
+                      <td className="p-3.5">
+                        {owner ? (
+                          <span className="bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            👥 {owner.name} ({owner.code})
+                          </span>
+                        ) : (
+                          <span className="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full text-xs">
+                            📦 مستقر در انبار کارگاه
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button 
+                            onClick={() => onEdit(c)}
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            ✏️ ویرایش
+                          </button>
+                          <button 
+                            onClick={() => onDelete(c.code)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            🗑️ حذف
+                          </button>
+                          <button 
+                            onClick={() => onTransfer(c.code)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded text-xs transition font-semibold cursor-pointer"
+                          >
+                            🔄 جابجایی
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface MonitorsSubTabProps {
+  monitors: Monitor[];
+  personnel: Personnel[];
+  onEdit: (m: Monitor) => void;
+  onDelete: (code: string) => void;
+  onTransfer: (code: string) => void;
+  onTabChange: (tabId: string) => void;
+  onShowQR: (code: string, type: 'monitor', data: Monitor) => void;
+}
+
+export function MonitorsSubTab({
+  monitors,
+  personnel,
+  onEdit,
+  onDelete,
+  onTransfer,
+  onTabChange,
+  onShowQR
+}: MonitorsSubTabProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h3 className="text-lg font-bold text-slate-800">📺 لیست مانیتورهای موجود</h3>
+        <button 
+          onClick={() => onTabChange('add-new-tab')}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+        >
+          ➕ ثبت مانیتور جدید
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs md:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                <th className="p-3.5 font-bold">کد مانیتور (اموال)</th>
+                <th className="p-3.5 font-bold">نام مدل و مشخصات فنی</th>
+                <th className="p-3.5 font-bold">وضعیت سلامت</th>
+                <th className="p-3.5 font-bold">کاربر تحویل گیرنده</th>
+                <th className="p-3.5 text-center font-bold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {monitors.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                    مانیتوری در سامانه ثبت نگردیده است.
+                  </td>
+                </tr>
+              ) : (
+                monitors.map((m) => {
+                  const owner = personnel.find(p => p.code === m.assignedTo);
+                  return (
+                    <tr 
+                      key={m.code} 
+                      className="border-b border-slate-100 hover:bg-slate-50/80 transition cursor-pointer group"
+                      onClick={() => onShowQR(m.code, 'monitor', m)}
+                      title="کلیک روی سطر جهت مشاهده و چاپ برچسب بارکد اموال"
+                    >
+                      <td className="p-3.5 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                        <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded font-sans font-bold flex items-center gap-0.5 shrink-0 select-none font-sans">
+                          📸 QR
+                        </span>
+                        <span>{m.code}</span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">{m.model}</td>
+                      <td className="p-3.5">
+                        <StatusBadge status={m.status} />
+                      </td>
+                      <td className="p-3.5">
+                        {owner ? (
+                          <span className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            👥 {owner.name} ({owner.code})
+                          </span>
+                        ) : (
+                          <span className="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full text-xs">
+                            📦 مستقر در انبار کارگاه
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button 
+                            onClick={() => onEdit(m)}
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            ✏️ ویرایش
+                          </button>
+                          <button 
+                            onClick={() => onDelete(m.code)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            🗑️ حذف
+                          </button>
+                          <button 
+                            onClick={() => onTransfer(m.code)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded text-xs transition font-semibold cursor-pointer"
+                          >
+                            🔄 جابجایی
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface PrintersSubTabProps {
+  printers: Printer[];
+  personnel: Personnel[];
+  onEdit: (p: Printer) => void;
+  onDelete: (code: string) => void;
+  onTransfer: (code: string) => void;
+  onTabChange: (tabId: string) => void;
+  onShowQR: (code: string, type: 'printer', data: Printer) => void;
+}
+
+export function PrintersSubTab({
+  printers,
+  personnel,
+  onEdit,
+  onDelete,
+  onTransfer,
+  onTabChange,
+  onShowQR
+}: PrintersSubTabProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h3 className="text-lg font-bold text-slate-800">🖨️ لیست پرینترها و چاپگرها</h3>
+        <button 
+          onClick={() => onTabChange('add-new-tab')}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+        >
+          ➕ ثبت پرینتر جدید
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs md:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                <th className="p-3.5 font-bold">کد پرینتر (اموال)</th>
+                <th className="p-3.5 font-bold">مدل و سازنده</th>
+                <th className="p-3.5 font-bold">وضعیت سلامت</th>
+                <th className="p-3.5 font-bold">تحویل به کاربر کارگاه</th>
+                <th className="p-3.5 text-center font-bold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printers.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                    پرینتری در سیستم ثبت نگردیده است.
+                  </td>
+                </tr>
+              ) : (
+                printers.map((pr) => {
+                  const owner = personnel.find(p => p.code === pr.assignedTo);
+                  return (
+                    <tr 
+                      key={pr.code} 
+                      className="border-b border-slate-100 hover:bg-slate-50/80 transition cursor-pointer group"
+                      onClick={() => onShowQR(pr.code, 'printer', pr)}
+                      title="کلیک روی سطر جهت مشاهده و چاپ برچسب بارکد اموال"
+                    >
+                      <td className="p-3.5 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                        <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded font-sans font-bold flex items-center gap-0.5 shrink-0 select-none font-sans">
+                          📸 QR
+                        </span>
+                        <span>{pr.code}</span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">{pr.model}</td>
+                      <td className="p-3.5">
+                        <StatusBadge status={pr.status} />
+                      </td>
+                      <td className="p-3.5">
+                        {owner ? (
+                          <span className="bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            👥 {owner.name} ({owner.code})
+                          </span>
+                        ) : (
+                          <span className="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full text-xs">
+                            📦 مستقر در انبار کارگاه
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button 
+                            onClick={() => onEdit(pr)}
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            ✏️ ویرایش
+                          </button>
+                          <button 
+                            onClick={() => onDelete(pr.code)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            🗑️ حذف
+                          </button>
+                          <button 
+                            onClick={() => onTransfer(pr.code)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded text-xs transition font-semibold cursor-pointer"
+                          >
+                            🔄 جابجایی
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface MiceSubTabProps {
+  mice: Mouse[];
+  personnel: Personnel[];
+  onEdit: (m: Mouse) => void;
+  onDelete: (code: string) => void;
+  onTransfer: (code: string) => void;
+  onTabChange: (tabId: string) => void;
+  onShowQR: (code: string, type: 'mouse', data: Mouse) => void;
+}
+
+export function MiceSubTab({
+  mice = [],
+  personnel,
+  onEdit,
+  onDelete,
+  onTransfer,
+  onTabChange,
+  onShowQR
+}: MiceSubTabProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h3 className="text-lg font-bold text-slate-800">🖱️ لیست ماوس‌ها</h3>
+        <button 
+          onClick={() => onTabChange('add-new-tab')}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+        >
+          ➕ ثبت ماوس جدید
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs md:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                <th className="p-3.5 font-bold">کد ماوس (اموال)</th>
+                <th className="p-3.5 font-bold">مدل و برند</th>
+                <th className="p-3.5 font-bold">وضعیت سلامت</th>
+                <th className="p-3.5 font-bold">کاربر تحویل گیرنده</th>
+                <th className="p-3.5 text-center font-bold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mice.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                    ماوسی در سیستم ثبت نگردیده است.
+                  </td>
+                </tr>
+              ) : (
+                mice.map((m) => {
+                  const owner = personnel.find(p => p.code === m.assignedTo);
+                  return (
+                    <tr 
+                      key={m.code} 
+                      className="border-b border-slate-100 hover:bg-slate-50/80 transition cursor-pointer group"
+                      onClick={() => onShowQR(m.code, 'mouse', m)}
+                      title="کلیک روی سطر جهت مشاهده و چاپ برچسب بارکد اموال"
+                    >
+                      <td className="p-3.5 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                        <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded font-sans font-bold flex items-center gap-0.5 shrink-0 select-none font-sans">
+                          📸 QR
+                        </span>
+                        <span>{m.code}</span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">{m.model}</td>
+                      <td className="p-3.5">
+                        <StatusBadge status={m.status} />
+                      </td>
+                      <td className="p-3.5">
+                        {owner ? (
+                          <span className="bg-pink-50 border border-pink-200 text-pink-800 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            👥 {owner.name} ({owner.code})
+                          </span>
+                        ) : (
+                          <span className="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full text-xs">
+                            📦 مستقر در انبار کارگاه
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button 
+                            onClick={() => onEdit(m)}
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            ✏️ ویرایش
+                          </button>
+                          <button 
+                            onClick={() => onDelete(m.code)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            🗑️ حذف
+                          </button>
+                          <button 
+                            onClick={() => onTransfer(m.code)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded text-xs transition font-semibold cursor-pointer"
+                          >
+                            🔄 جابجایی
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface KeyboardsSubTabProps {
+  keyboards: Keyboard[];
+  personnel: Personnel[];
+  onEdit: (k: Keyboard) => void;
+  onDelete: (code: string) => void;
+  onTransfer: (code: string) => void;
+  onTabChange: (tabId: string) => void;
+  onShowQR: (code: string, type: 'keyboard', data: Keyboard) => void;
+}
+
+export function KeyboardsSubTab({
+  keyboards = [],
+  personnel,
+  onEdit,
+  onDelete,
+  onTransfer,
+  onTabChange,
+  onShowQR
+}: KeyboardsSubTabProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h3 className="text-lg font-bold text-slate-800">⌨️ لیست کیبوردها</h3>
+        <button 
+          onClick={() => onTabChange('add-new-tab')}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+        >
+          ➕ ثبت کیبورد جدید
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs md:text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                <th className="p-3.5 font-bold">کد کیبورد (اموال)</th>
+                <th className="p-3.5 font-bold">مدل و برند</th>
+                <th className="p-3.5 font-bold">وضعیت سلامت</th>
+                <th className="p-3.5 font-bold">کاربر تحویل گیرنده</th>
+                <th className="p-3.5 text-center font-bold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {keyboards.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                    کیبوردی در سیستم ثبت نگردیده است.
+                  </td>
+                </tr>
+              ) : (
+                keyboards.map((k) => {
+                  const owner = personnel.find(p => p.code === k.assignedTo);
+                  return (
+                    <tr 
+                      key={k.code} 
+                      className="border-b border-slate-100 hover:bg-slate-50/80 transition cursor-pointer group"
+                      onClick={() => onShowQR(k.code, 'keyboard', k)}
+                      title="کلیک روی سطر جهت مشاهده و چاپ برچسب بارکد اموال"
+                    >
+                      <td className="p-3.5 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                        <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded font-sans font-bold flex items-center gap-0.5 shrink-0 select-none font-sans">
+                          📸 QR
+                        </span>
+                        <span>{k.code}</span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">{k.model}</td>
+                      <td className="p-3.5">
+                        <StatusBadge status={k.status} />
+                      </td>
+                      <td className="p-3.5">
+                        {owner ? (
+                          <span className="bg-purple-50 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            👥 {owner.name} ({owner.code})
+                          </span>
+                        ) : (
+                          <span className="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full text-xs">
+                            📦 مستقر در انبار کارگاه
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button 
+                            onClick={() => onEdit(k)}
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            ✏️ ویرایش
+                          </button>
+                          <button 
+                            onClick={() => onDelete(k.code)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                          >
+                            🗑️ حذف
+                          </button>
+                          <button 
+                            onClick={() => onTransfer(k.code)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded text-xs transition font-semibold cursor-pointer"
+                          >
+                            🔄 جابجایی
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
